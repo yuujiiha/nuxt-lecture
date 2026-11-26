@@ -7,6 +7,7 @@
 |---|---|---|
 | #11 | エラーの読み方とデバッグ | [`session-11`](./session-11) |
 | #12 | Promiseとasync/await | [`session-12`](./session-12) |
+| #13 | イベントループとタイマー | [`session-13`](./session-13) |
 
 ## StackBlitz で開く（おすすめ）
 
