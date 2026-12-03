@@ -1,0 +1,71 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nuxt勉強会 #14 — Vueのリアクティビティ</title><link rel="stylesheet" href="nuxt-training-theme.css"><script defer src="nuxt-training-navigation.js"></script>
+<style>
+  .code .kw { color: var(--cyan); }
+  .code .ng { color: var(--red); }
+  .code .ok { color: var(--green); }
+  .url { display: block; margin-top: 4px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(3, 12, 10, .78); font-size: clamp(12px, 1.1vw, 17px); overflow-wrap: anywhere; }
+  .flow .node h3 { margin: 0; }
+  .result { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; padding: 16px 20px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
+  .result > span { color: var(--muted); font-size: clamp(12px, 1.05vw, 16px); }
+  .result > strong { font-family: ui-monospace, monospace; font-size: clamp(15px, 1.4vw, 22px); }
+  .card .code { margin-top: 10px; }
+</style></head><body><main class="deck">
+
+<section class="slide active"><header class="eyebrow">Nuxtの裏側 #14</header><div class="content stack"><h1>Vueのリアクティビティ<br><span class="accent">値を変えたのに、画面が変わらないのはなぜか</span></h1><p class="lead">Vueが画面を描き直すしくみを知り、「見張りが外れる」書き方を自分で見つけて直せるようにする。</p></div><footer class="footer"><span>所要時間：講義 約10分 ＋ 演習 約45分</span><span>1 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Review & Goal</header><div class="content stack"><h2>「順番」の次は、「画面の更新」</h2><div class="grid-3"><article class="card"><span class="pill">#13</span><h3>順番のルール</h3><p>今の処理 → Promiseの続き → タイマー。タイマーは止めるまで動き続ける。</p></article><article class="card green-top"><span class="pill">今日</span><h3>画面が描き直されるしくみ</h3><p>Vueは、どの値が変わったときに画面を描き直すのか。</p></article><article class="card cyan-top"><span class="pill cyan">ゴール</span><h3>「表示されない」を直せる</h3><p>データはあるのに画面に出ない、を自分で調べて直せる。</p></article></div><p class="takeaway">今日の問い：<strong>Consoleでは値が変わっているのに、画面が変わらないのはなぜ？</strong></p></div><footer class="footer"><span>演習4では、絞り込みを自分で実装します</span><span>2 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Plain Variable</header><div class="content grid-2"><div class="stack"><h2>普通の変数は、<br>Vueに見張られていない</h2><pre class="code"><span class="kw">let</span> count = <span class="str">0</span>
+
+<span class="kw">function</span> <span class="fn">add</span>() {
+  count++
+  console.<span class="fn">log</span>(count)
+}</pre><div class="result"><span>Console</span><strong>1 → 2 → 3</strong><span>画面</span><strong class="danger">0 のまま</strong></div></div><div class="stack"><article class="card amber-top"><h3>Vueは、すべての変数を見ているわけではない</h3><p>画面を描き直すのは、Vueに<strong>「変わったよ」と伝わったとき</strong>だけ。</p><p>普通の変数を変えても、その知らせは誰にも届かない。値は変わっているのに、画面は古いまま。</p></article><p class="takeaway">「Consoleでは変わっている、画面は変わらない」は、<strong>Vueに伝わっていない</strong>サイン。</p></div></div><footer class="footer"><span>エラーは出ない。だから気づきにくい</span><span>3 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">ref</header><div class="content stack"><h2><code>ref</code>は「見張り付きの箱」</h2><div class="flow"><article class="node"><span class="num">① 読む</span><h3>描くときに記録</h3><p>画面を描くときに<code>count</code>を読むと、Vueが「この画面は<code>count</code>を使っている」と覚える。</p></article><article class="node"><span class="num">② 書く</span><h3><code>.value</code>に入れると通知</h3><p>箱の中身を変えると、箱がVueに「変わった」と知らせる。</p></article><article class="node"><span class="num">③ 描き直す</span><h3>使っている所だけ更新</h3><p><code>count</code>を使っている画面だけを描き直す。</p></article></div><div class="grid-2"><pre class="code"><span class="kw">const</span> count = <span class="fn">ref</span>(<span class="str">0</span>)
+
+<span class="comment">// script の中：箱の中身は .value</span>
+count.value++</pre><pre class="code"><span class="comment">&lt;!-- template の中：.value は不要 --&gt;</span>
+<span class="tag">&lt;p&gt;</span>{{ count }}<span class="tag">&lt;/p&gt;</span></pre></div></div><footer class="footer"><span>この「読んだら記録、書いたら通知」をリアクティビティと呼ぶ</span><span>4 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Update Timing</header><div class="content grid-2"><div class="stack"><h2>描き直しは<br>「後でまとめて」</h2><pre class="code"><span class="kw">async function</span> <span class="fn">addAndRead</span>() {
+  count.value++
+  console.<span class="fn">log</span>(el.textContent) <span class="comment">// 古い表示</span>
+
+  <span class="kw">await</span> <span class="fn">nextTick</span>()
+  console.<span class="fn">log</span>(el.textContent) <span class="comment">// 新しい表示</span>
+}</pre></div><div class="stack"><div class="steps"><div class="step"><p><code>.value</code>を変えると、描き直しを<strong>予約する</strong>（#13のマイクロタスク）</p></div><div class="step"><p>今の処理の続きが動く。この時点の画面は<strong>まだ古い</strong></p></div><div class="step"><p>今の処理が終わってから、<strong>まとめて1回</strong>描き直す</p></div><div class="step"><p><code>await nextTick()</code>は、その描き直しが<strong>終わるまで待つ</strong></p></div></div><p class="takeaway">同じ処理の中で何回変えても、描き直しは<strong>1回</strong>にまとまる。</p></div></div><footer class="footer"><span>値を変えた直後に画面の要素を読むなら nextTick</span><span>5 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">ref and reactive</header><div class="content stack"><h2><code>ref</code>と<code>reactive</code></h2><div class="table cols-3"><div class="head"></div><div class="head">ref</div><div class="head">reactive</div><div class="name">入れられる値</div><div>何でも（数字・文字・配列・オブジェクト）</div><div>オブジェクト・配列だけ</div><div class="name">scriptでの読み書き</div><div><code>count.value</code></div><div><code>state.count</code>（<code>.value</code>は不要）</div><div class="name">丸ごと置き換える</div><div><code>list.value = 新しい配列</code>でOK</div><div class="danger">できない（見張りが外れる）</div><div class="name">分割代入で取り出す</div><div>—</div><div class="danger">見張りが外れる</div></div><p class="takeaway">迷ったら<strong><code>ref</code></strong>。Nuxtの<code>useState</code>も、<code>useFetch</code>の<code>data</code>も<code>ref</code>。</p></div><footer class="footer"><span>reactiveは「最初に渡したオブジェクト」を見張る</span><span>6 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Lost Reactivity</header><div class="content stack"><h2>見張りが外れる、2つのパターン</h2><div class="grid-2"><article class="card red-top"><span class="pill red">パターン1</span><h3>箱ごと置き換える</h3><pre class="code"><span class="kw">let</span> list = <span class="fn">reactive</span>([])
+list = <span class="kw">await</span> <span class="fn">$fetch</span>(<span class="str">'/api/list'</span>) <span class="ng">✗</span>
+<span class="comment">// 新しい配列は見張られていない</span>
+
+<span class="kw">const</span> list = <span class="fn">ref</span>([])
+list.value = <span class="kw">await</span> <span class="fn">$fetch</span>(<span class="str">'/api/list'</span>) <span class="ok">✓</span></pre></article><article class="card red-top"><span class="pill red">パターン2</span><h3>中身を取り出す</h3><pre class="code"><span class="kw">const</span> state = <span class="fn">reactive</span>({ count: <span class="str">0</span> })
+<span class="kw">const</span> { count } = state <span class="ng">✗</span>
+<span class="kw">return</span> { ...state }      <span class="ng">✗</span>
+<span class="comment">// どちらも、ただの数字 0 のコピー</span>
+
+<span class="kw">return</span> { ...<span class="fn">toRefs</span>(state) } <span class="ok">✓</span></pre></article></div><p class="takeaway">Vueが見張っているのは<strong>「箱」</strong>。箱から出した値や、新しく作った箱は見張られていない。</p></div><footer class="footer"><span>どちらもエラーは出ない。Consoleの値と画面を見比べる</span><span>7 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">computed</header><div class="content grid-2"><div class="stack"><h2>計算して作る値は<br><code>computed</code></h2><pre class="code"><span class="comment">// ✗ 最初の1回だけ計算される</span>
+<span class="kw">const</span> total = items.value.<span class="fn">reduce</span>(sum, <span class="str">0</span>)
+
+<span class="comment">// ✓ items が変わるたびに計算し直す</span>
+<span class="kw">const</span> total = <span class="fn">computed</span>(() =&gt;
+  items.value.<span class="fn">reduce</span>(sum, <span class="str">0</span>)
+)</pre></div><div class="stack"><article class="card green-top"><h3>computedは「計算式」ごと覚える</h3><p>中で読んだrefを記録し、それが変わったときだけ計算し直す。変わっていなければ、前の結果をそのまま使う。</p></article><article class="card cyan-top"><h3>元のデータは変えない</h3><p>絞り込み・合計・件数のような<strong>表示用の値</strong>は<code>computed</code>で作る。元の配列は書き換えない。</p></article></div></div><footer class="footer"><span>#5「導出値はcomputed」の理由</span><span>8 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Back to Nuxt</header><div class="content stack"><h2>Nuxtの機能と、つなげて考える</h2><div class="table cols-3"><div class="head">Nuxtで書くこと</div><div class="head">裏で起きていること</div><div class="head">気をつけること</div><div class="name">useState</div><div>中身は<code>ref</code>。ページをまたいで共有される</div><div>scriptの中では<code>.value</code></div><div class="name">useFetchのdata</div><div><code>data</code>・<code>status</code>・<code>error</code>はすべて<code>ref</code></div><div>結果は<code>data.value</code>。丸ごと置き換わっても見張りは外れない</div><div class="name">composables（#3）</div><div>状態を作って返す関数</div><div><code>ref</code>で返す。reactiveを<code>...</code>で返さない</div><div class="name">Pinia（#5）</div><div>ストアは<code>reactive</code></div><div>分割代入するなら<code>storeToRefs</code></div></div><p class="takeaway">#3のcomposableを<code>ref</code>で書き、#5で「導出値はcomputed」としたのは、<strong>見張りを外さないため</strong>。</p></div><footer class="footer"><span>#3・#5の規約に「なぜ」が加わる</span><span>9 / 13</span></footer></section>
+
+<section class="slide" id="quiz-slide"><header class="eyebrow">Quick Check — Enterで答えを表示</header><div class="content stack"><h2>答えられる？</h2><div class="quiz-list"><div class="quiz-row"><span class="q">1</span><p><code>let count = 0</code>を<code>count++</code>しても画面が変わらない。なぜ？</p><p class="answer">Vueが見張っていないので、変化が伝わらない</p></div><div class="quiz-row"><span class="q">2</span><p><code>ref</code>を変えた直後に、画面の要素の文字を読むと？</p><p class="answer">まだ古い表示。<code>nextTick</code>の後に新しくなる</p></div><div class="quiz-row"><span class="q">3</span><p><code>let list = reactive([])</code>に、新しい配列を代入すると？</p><p class="answer">画面は変わらない。新しい配列は見張られていない</p></div><div class="quiz-row"><span class="q">4</span><p><code>const { count } = reactive({ count: 0 })</code>の<code>count</code>は？</p><p class="answer">ただの数字<code>0</code>のコピー</p></div><div class="quiz-row"><span class="q">5</span><p>商品の合計金額を表示したい。<code>ref</code>・<code>computed</code>・<code>watch</code>のどれ？</p><p class="answer"><code>computed</code>（ほかの値から計算する値）</p></div></div></div><footer class="footer"><span>理由まで言えたら合格</span><span>10 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Takeaways</header><div class="content stack"><h2>今日の3つの原則</h2><div class="summary-list"><div class="summary-item"><p>画面が変わるのは、<strong>Vueが見張っている値（ref・reactive）が変わったとき</strong>だけ。</p></div><div class="summary-item"><p>見張っているのは「箱」。<strong>箱ごと置き換えたり、中身を取り出したりすると外れる</strong>。迷ったら<code>ref</code>と<code>.value</code>。</p></div><div class="summary-item"><p>ほかの値から計算して作る値は<strong><code>computed</code></strong>。元のデータは変えない。</p></div></div><p class="takeaway">ここからは演習。予想問題・壊れたページ2つ・<strong>実装課題</strong>を、AIを使わずに解きます。</p></div><footer class="footer"><span>Nuxtの裏側 #14</span><span>11 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Exercise — How to Start</header><div class="content grid-2"><div class="stack"><h2>演習の始め方</h2><div class="steps"><div class="step"><p><strong>下のURLを開き</strong>、準備が終わるのを待つ（1〜2分）</p></div><div class="step"><p><strong>プレビューを別タブで開き</strong>、そのタブでDevToolsを開く</p></div><div class="step"><p><strong><code>README.md</code>を開いて</strong>、演習1から順に進める</p></div><div class="step"><p>各演習の最後にある<strong>「報告」欄に、READMEへ直接書き込む</strong></p></div></div></div><div class="stack"><article class="card green-top"><h3>演習のURL</h3><code class="url">https://stackblitz.com/github/yuujiiha/nuxt-lecture/tree/main/exercises/session-14</code></article><article class="card cyan-top"><h3>今回の4問</h3><ul><li>演習1：画面はいつ更新される？（約10分）</li><li>演習2：読み込んだのにお知らせが表示されない（約10分）</li><li>演習3：カートに入れても件数が増えない（約10分）</li><li>演習4：商品の絞り込みを<strong>作る</strong>（約15分）</li></ul></article></div></div><footer class="footer"><span>演習2・3は、Consoleの値と画面を見比べるところから</span><span>12 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Exercise — Rules</header><div class="content stack"><h2>演習のルールと提出</h2><div class="grid-3"><article class="card red-top"><span class="pill red">ルール</span><h3>AIは使わない</h3><p>検索して調べるのはOK。<code>server/api/</code>のファイルは直さない。</p></article><article class="card amber-top"><span class="pill amber">詰まったら</span><h3>ヒントを1つずつ</h3><p>目安の時間を過ぎたら、READMEのヒントを<strong>1つずつ</strong>開く。全部開いても分からなければ相談してOK。</p></article><article class="card green-top"><span class="pill">提出</span><h3>READMEをまるごと提出</h3><p>報告欄を埋めたら、<code>README.md</code>の内容をコピーして提出。ログインしていない場合、<strong>ページを閉じると消える</strong>ので先にコピーする。</p></article></div><p class="takeaway">演習4は、全部できなくてもOK。<strong>どこまでできて、どこで詰まったか</strong>を書くことが大事。</p><p class="muted">次回：コンポーネントの基本 — 親と子が、propsとemitでやり取りするしくみ</p></div><footer class="footer"><span>Nuxtの裏側 #14</span><span>13 / 13</span></footer></section>
+
+</main><div class="progress" id="progress"></div><nav class="controls"><button id="prev">←</button><button id="next">→</button></nav></body></html>

@@ -1,0 +1,73 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nuxt勉強会 #12 — Promiseとasync/await</title><link rel="stylesheet" href="nuxt-training-theme.css"><script defer src="nuxt-training-navigation.js"></script>
+<style>
+  .timeline { display: grid; gap: 10px; padding: 18px 22px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
+  .timeline h3 { font-size: clamp(16px, 1.5vw, 23px); margin-bottom: 4px; }
+  .tl-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 12px; }
+  .tl-row span { color: var(--muted); font-size: clamp(12px, 1.05vw, 16px); }
+  .tl-track { position: relative; height: 26px; border-radius: 7px; background: rgba(184, 225, 211, .07); }
+  .tl-bar { position: absolute; top: 0; bottom: 0; border-radius: 7px; display: grid; place-items: center; color: #071411; font-size: 12px; font-weight: 800; }
+  .tl-bar.green { background: var(--green); }
+  .tl-bar.cyan { background: var(--cyan); }
+  .tl-axis { display: grid; grid-template-columns: 90px 1fr 1fr; gap: 12px; color: #688078; font-size: 12px; }
+  .tl-axis span:last-child { text-align: right; }
+  .tl-total { font-size: clamp(14px, 1.25vw, 19px); }
+  .code .kw { color: var(--cyan); }
+  .url { display: block; margin-top: 4px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(3, 12, 10, .78); font-size: clamp(12px, 1.1vw, 17px); overflow-wrap: anywhere; }
+  .states { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+  .map { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin-top: 10px; font-size: clamp(13px, 1.12vw, 17px); color: var(--muted); }
+  @media (max-width: 900px) { .states { grid-template-columns: 1fr; } }
+</style></head><body><main class="deck">
+
+<section class="slide active"><header class="eyebrow">Nuxtの裏側 #12</header><div class="content stack"><h1>Promiseとasync/await<br><span class="accent"><code>useFetch</code>の裏で何が起きているか</span></h1><p class="lead">「待つ」処理がどの順番で動くのかを、自分で予想して説明できるようにする。</p></div><footer class="footer"><span>所要時間：講義 約10分 ＋ 演習 約40分</span><span>1 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Review & Goal</header><div class="content stack"><h2>データ取得の「下」に降りる</h2><div class="grid-3"><article class="card"><span class="pill">#4</span><h3>どれを使うか</h3><p><code>useFetch</code>・<code>useAsyncData</code>・<code>$fetch</code>を使い分けた。</p></article><article class="card"><span class="pill">#11</span><h3>エラーを読む</h3><p>エラーが出る場所と、読む順番を身につけた。</p></article><article class="card green-top"><span class="pill">今日</span><h3>なぜ<code>await</code>が要るのか</h3><p>Promiseとは何か。<code>await</code>は何を待ち、何を待たないのか。</p></article></div><p class="takeaway">今日の問い：<strong>このログは、どの順番で出る？</strong></p></div><footer class="footer"><span>使える → 説明できる</span><span>2 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Asynchronous</header><div class="content grid-2"><div class="stack"><h2>JavaScriptは<br>「待たずに先へ進む」</h2><p>通信・タイマーのように時間がかかる処理を、JavaScriptは<strong>終わるまで止まって待たない</strong>。</p><p class="muted">もし待っていたら、通信中はボタンもスクロールも反応しない画面になってしまう。</p></div><div class="stack"><article class="card green-top"><h3>Promise ＝ 引換券</h3><p>フードコートで注文すると、料理ではなく<strong>呼び出しベル</strong>を渡される。料理ができたらベルが鳴る。</p><p><code>$fetch()</code>も同じで、結果ではなく<strong>「あとで結果を渡す約束（Promise）」</strong>をすぐに返す。</p></article><pre class="code"><span class="kw">const</span> request = <span class="fn">$fetch</span>(<span class="str">'/api/profile'</span>)
+console.<span class="fn">log</span>(request)
+<span class="comment">// → Promise {&lt;pending&gt;}  ← まだ結果ではない</span></pre></div></div><footer class="footer"><span>結果ではなく、約束が返ってくる</span><span>3 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Promise States</header><div class="content stack"><h2>Promiseには3つの状態がある</h2><div class="states"><article class="card amber-top"><span class="pill amber">PENDING</span><h3>待機中</h3><p>まだ結果が出ていない。ベルが鳴る前。</p><div class="map"><span>useFetch</span><span>→</span><code>status: 'pending'</code></div></article><article class="card green-top"><span class="pill">FULFILLED</span><h3>成功</h3><p>結果が届いた。<code>await</code>すると値を取り出せる。</p><div class="map"><span>useFetch</span><span>→</span><code>data</code></div></article><article class="card red-top"><span class="pill red">REJECTED</span><h3>失敗</h3><p>通信エラーなど。<code>await</code>した場所で例外になる。</p><div class="map"><span>useFetch</span><span>→</span><code>error</code></div></article></div><p class="takeaway"><code>useFetch</code>は、Promiseの状態を<strong><code>status</code>・<code>data</code>・<code>error</code>に変換して</strong>渡してくれている。</p></div><footer class="footer"><span>#8の「4つの画面」は、この3状態＋空データ</span><span>4 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">await</header><div class="content grid-2"><div class="stack"><h2><code>await</code>が止めるのは<br>その関数の中だけ</h2><pre class="code"><span class="kw">async function</span> <span class="fn">save</span>() {
+  console.<span class="fn">log</span>(<span class="str">'1: 保存を開始'</span>)
+  <span class="kw">await</span> <span class="fn">$fetch</span>(<span class="str">'/api/save'</span>, { method: <span class="str">'POST'</span> })
+  console.<span class="fn">log</span>(<span class="str">'3: 保存が完了'</span>)
+}
+
+<span class="fn">save</span>()
+console.<span class="fn">log</span>(<span class="str">'2: save() を呼んだ直後'</span>)</pre></div><div class="stack"><div class="steps"><div class="step"><p><code>save()</code>が始まり、<strong>1</strong>を出す</p></div><div class="step"><p><code>await</code>で<code>save</code>だけが一時停止し、呼んだ側に戻る</p></div><div class="step"><p>呼んだ側は待っていないので、<strong>2</strong>を出す</p></div><div class="step"><p>通信が終わると<code>save</code>が再開し、<strong>3</strong>を出す</p></div></div><p class="takeaway">呼んだ側も待ちたいなら、<strong><code>await save()</code></strong>と書く。</p></div></div><footer class="footer"><span>出力：1 → 2 → 3</span><span>5 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Forgot await</header><div class="content grid-2"><div class="stack"><h2><code>await</code>を忘れると<br>約束がそのまま入る</h2><pre class="code"><span class="kw">const</span> user = <span class="fn">$fetch</span>(<span class="str">'/api/user'</span>)
+<span class="comment">// user は Promise。user.name は undefined</span>
+
+<span class="kw">const</span> user = <span class="kw">await</span> <span class="fn">$fetch</span>(<span class="str">'/api/user'</span>)
+<span class="comment">// user は結果。user.name が読める</span></pre><p class="muted">エラーにならないことが多いので、気づきにくい。</p></div><article class="card amber-top"><h3>こんな症状が出たら疑う</h3><ul><li>画面に<code>[object Promise]</code>と出る</li><li>表示されるはずの値が空になる</li><li><code>console.log</code>すると<code>Promise {&lt;pending&gt;}</code></li><li>エディタに<code>Promise&lt;...&gt;</code>型の赤い波線が出る</li></ul></article></div><footer class="footer"><span>値がおかしいときは、まずconsole.logで実物を見る</span><span>6 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Errors and try / catch</header><div class="content grid-2"><div class="stack"><h2>失敗は、<code>await</code>した<br>場所で例外になる</h2><pre class="code"><span class="kw">try</span> {
+  <span class="kw">const</span> items = <span class="kw">await</span> <span class="fn">$fetch</span>(<span class="str">'/api/items'</span>)
+  list.value = items
+} <span class="kw">catch</span> (error) {
+  message.value = <span class="str">'取得できませんでした'</span>
+}</pre><p><code>try</code>の中で<strong>待っている間</strong>に失敗したので、<code>catch</code>で受け止められる。</p></div><div class="stack"><article class="card red-top"><h3><code>Uncaught (in promise)</code></h3><p>失敗したPromiseを、<strong>誰も受け止めなかった</strong>という意味。</p><p class="muted"><code>try</code>の中で<code>await</code>していないと、失敗が起きる頃には<code>try</code>を抜けてしまっている。</p></article><p class="takeaway"><code>catch</code>できるのは、<strong><code>try</code>の中で<code>await</code>している間</strong>に起きた失敗だけ。</p></div></div><footer class="footer"><span>#8の「失敗を画面で伝える」の土台</span><span>7 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Serial vs Parallel</header><div class="content grid-2"><div class="stack"><h2><code>await</code>を並べると<br>1つずつ順番になる</h2><pre class="code"><span class="comment">// 直列：約2秒</span>
+<span class="kw">const</span> weather = <span class="kw">await</span> <span class="fn">$fetch</span>(<span class="str">'/api/weather'</span>)
+<span class="kw">const</span> news = <span class="kw">await</span> <span class="fn">$fetch</span>(<span class="str">'/api/news'</span>)
+
+<span class="comment">// 並列：約1秒</span>
+<span class="kw">const</span> [weather, news] = <span class="kw">await</span> Promise.<span class="fn">all</span>([
+  <span class="fn">$fetch</span>(<span class="str">'/api/weather'</span>),
+  <span class="fn">$fetch</span>(<span class="str">'/api/news'</span>),
+])</pre></div><div class="stack"><div class="timeline"><h3>直列</h3><div class="tl-row"><span>weather</span><div class="tl-track"><div class="tl-bar green" style="left:0;width:48%">1秒</div></div></div><div class="tl-row"><span>news</span><div class="tl-track"><div class="tl-bar cyan" style="left:50%;width:48%">1秒</div></div></div><div class="tl-axis"><span></span><span>0秒</span><span>2秒</span></div><p class="tl-total">合計 <strong>約2秒</strong></p></div><div class="timeline"><h3>並列（<code>Promise.all</code>）</h3><div class="tl-row"><span>weather</span><div class="tl-track"><div class="tl-bar green" style="left:0;width:48%">1秒</div></div></div><div class="tl-row"><span>news</span><div class="tl-track"><div class="tl-bar cyan" style="left:0;width:48%">1秒</div></div></div><div class="tl-axis"><span></span><span>0秒</span><span>2秒</span></div><p class="tl-total">合計 <strong>約1秒</strong></p></div></div></div><footer class="footer"><span>互いの結果を使わない処理は、同時に始められる</span><span>8 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Back to Nuxt</header><div class="content stack"><h2>Nuxtの機能と、つなげて考える</h2><div class="table cols-3"><div class="head">Nuxtで書くこと</div><div class="head">裏で起きていること</div><div class="head">気をつけること</div><div class="name">await useFetch()</div><div>Promiseを待ち、<code>data</code>・<code>status</code>・<code>error</code>に変換する</div><div>2行並べると直列。依存しないなら<code>Promise.all</code>でまとめる</div><div class="name">await $fetch()</div><div>Promiseを待ち、結果をそのまま返す</div><div>失敗は例外になる。画面で伝えるなら<code>try / catch</code></div><div class="name">status === 'pending'</div><div>Promiseがまだ待機中</div><div>待機中の画面を用意する（#8）</div></div><p class="takeaway">Nuxtは便利な形に包んでくれているだけ。<strong>中身はいつもPromise</strong>。</p></div><footer class="footer"><span>#4の判断に、「なぜ」が加わる</span><span>9 / 13</span></footer></section>
+
+<section class="slide" id="quiz-slide"><header class="eyebrow">Quick Check — Enterで答えを表示</header><div class="content stack"><h2>答えられる？</h2><div class="quiz-list"><div class="quiz-row"><span class="q">1</span><p><code>const user = $fetch('/api/user')</code>の<code>user</code>に入るのは？</p><p class="answer">結果ではなくPromise</p></div><div class="quiz-row"><span class="q">2</span><p>Consoleに<code>Uncaught (in promise)</code>。何が起きた？</p><p class="answer">失敗したPromiseを誰もcatchしなかった</p></div><div class="quiz-row"><span class="q">3</span><p>async関数を<code>await</code>せずに呼ぶと、呼んだ側は？</p><p class="answer">完了を待たずに次の行へ進む</p></div><div class="quiz-row"><span class="q">4</span><p>商品一覧を取得し、その先頭の商品の詳細を取得する</p><p class="answer">直列（一覧の結果が必要）</p></div><div class="quiz-row"><span class="q">5</span><p>お知らせ一覧と記事一覧を、同じページで取得する</p><p class="answer">並列（<code>Promise.all</code>）</p></div></div></div><footer class="footer"><span>理由まで言えたら合格</span><span>10 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Takeaways</header><div class="content stack"><h2>今日の3つの原則</h2><div class="summary-list"><div class="summary-item"><p>Promiseは<strong>「あとで結果を渡す約束」</strong>。結果を使うには<code>await</code>で待つ。</p></div><div class="summary-item"><p><code>await</code>が止めるのは<strong>その関数の中だけ</strong>。呼んだ側も待つかどうかは自分で決める。</p></div><div class="summary-item"><p>互いに依存しない処理は、<strong><code>Promise.all</code>で同時に</strong>始める。</p></div></div><p class="takeaway">ここからは演習。予想問題1つと、壊れたページ3つを<strong>AIを使わずに</strong>解きます。</p></div><footer class="footer"><span>Nuxtの裏側 #12</span><span>11 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Exercise — How to Start</header><div class="content grid-2"><div class="stack"><h2>演習の始め方</h2><div class="steps"><div class="step"><p><strong>下のURLを開き</strong>、準備が終わるのを待つ（1〜2分）</p></div><div class="step"><p><strong>プレビューを別タブで開き</strong>、そのタブでDevToolsを開く</p></div><div class="step"><p><strong><code>README.md</code>を開いて</strong>、演習1から順に進める</p></div><div class="step"><p>演習1は<strong>ボタンを押す前に予想を書く</strong>。予想が外れてもOK</p></div></div><p class="muted">画面の見方は#11と同じ。今回はすべてボタンを押した後の処理なので、主に<strong>別タブのDevTools</strong>を見ます。</p></div><div class="stack"><article class="card green-top"><h3>演習のURL</h3><code class="url">https://stackblitz.com/github/yuujiiha/nuxt-lecture/tree/main/exercises/session-12</code></article><article class="card cyan-top"><h3>今回の4問</h3><ul><li>演習1：ログの順番を予想する</li><li>演習2：プロフィールの中身が空っぽ</li><li>演習3：失敗したのにエラーメッセージが出ない</li><li>演習4：ダッシュボードの表示が遅い</li></ul></article></div></div><footer class="footer"><span>困ったら、まずconsole.logで実際の値を見る</span><span>12 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Exercise — Rules</header><div class="content stack"><h2>演習のルールと提出</h2><div class="grid-3"><article class="card red-top"><span class="pill red">ルール</span><h3>AIは使わない</h3><p>検索して調べるのはOK。<code>server/api/</code>のファイルは直さない。</p></article><article class="card amber-top"><span class="pill amber">時間の目安</span><h3>1問あたり約10分</h3><p>10分詰まったら、READMEのヒントを<strong>1つずつ</strong>開く。全部開いても分からなければ相談してOK。</p></article><article class="card green-top"><span class="pill">提出</span><h3>報告テンプレートを埋める</h3><p>演習1は<strong>予想と実際の順番</strong>、演習2〜4は原因と直し方。直せなくても、分かったところまで書けば十分。</p></article></div><p class="takeaway">予想が外れたところこそ、<strong>理解が深まる場所</strong>。なぜ外れたかを言葉にする。</p><p class="muted">次回：イベントループとタイマー — <code>setTimeout</code>はいつ動くのか、どう後片付けするのか</p></div><footer class="footer"><span>Nuxtの裏側 #12</span><span>13 / 13</span></footer></section>
+
+</main><div class="progress" id="progress"></div><nav class="controls"><button id="prev">←</button><button id="next">→</button></nav></body></html>

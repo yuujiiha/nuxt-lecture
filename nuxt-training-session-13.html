@@ -1,0 +1,76 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nuxt勉強会 #13 — イベントループとタイマー</title><link rel="stylesheet" href="nuxt-training-theme.css"><script defer src="nuxt-training-navigation.js"></script>
+<style>
+  .code .kw { color: var(--cyan); }
+  .url { display: block; margin-top: 4px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(3, 12, 10, .78); font-size: clamp(12px, 1.1vw, 17px); overflow-wrap: anywhere; }
+  .loop { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 12px; align-items: stretch; }
+  .loop .card { display: grid; align-content: start; gap: 8px; }
+  .loop .card h3 { margin: 0; }
+  .loop .card .pill { justify-self: start; margin-bottom: 0; }
+  .loop .card p { font-size: clamp(13px, 1.2vw, 19px); }
+  .loop-back { padding: 10px 18px; border: 1px dashed rgba(0, 220, 130, .45); border-radius: 12px; color: var(--muted); text-align: center; font-size: clamp(13px, 1.15vw, 18px); }
+  .timeline { display: grid; gap: 10px; padding: 18px 22px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
+  .tl-row { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 12px; }
+  .tl-row > span { color: var(--muted); font-size: clamp(12px, 1.05vw, 16px); }
+  .tl-track { position: relative; height: 28px; border-radius: 7px; background: rgba(184, 225, 211, .07); }
+  .tl-bar { position: absolute; top: 0; bottom: 0; border-radius: 7px; display: grid; place-items: center; color: #071411; font-size: 12px; font-weight: 800; }
+  .tl-bar.green { background: var(--green); }
+  .tl-bar.cyan { background: var(--cyan); }
+  .tl-bar.zone { background: rgba(255, 139, 139, .16); border: 1px dashed var(--red); color: var(--red); }
+  .tl-bar.page { background: rgba(184, 225, 211, .16); color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { min-width: 38px; padding: 6px 8px; border-radius: 8px; text-align: center; font-family: ui-monospace, monospace; font-size: clamp(11px, 1vw, 15px); font-weight: 800; }
+  .chip.key { background: rgba(184, 225, 211, .12); color: var(--ink); }
+  .chip.call { background: rgba(255, 139, 139, .18); color: var(--red); }
+  .chip.cancel { background: transparent; border: 1px dashed var(--line); color: #688078; text-decoration: line-through; }
+  .chip.ok { background: rgba(0, 220, 130, .18); color: var(--green); }
+  @media (max-width: 900px) { .loop { grid-template-columns: 1fr; } .loop .arrow { transform: rotate(90deg); } .tl-row { grid-template-columns: 1fr; } }
+</style></head><body><main class="deck">
+
+<section class="slide active"><header class="eyebrow">Nuxtの裏側 #13</header><div class="content stack"><h1>イベントループとタイマー<br><span class="accent"><code>setTimeout</code>はいつ動き、いつ止まるのか</span></h1><p class="lead">JavaScriptが処理する順番のルールを知り、タイマーを「始める・止める・後片付け」までセットで書けるようにする。</p></div><footer class="footer"><span>所要時間：講義 約10分 ＋ 演習 約45分</span><span>1 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Review & Goal</header><div class="content stack"><h2>「待つ」の次は、「予約する」</h2><div class="grid-3"><article class="card"><span class="pill">#12</span><h3><code>await</code>で待つ</h3><p>Promiseは「あとで結果を渡す約束」。<code>await</code>はその関数の中だけを止める。</p></article><article class="card green-top"><span class="pill">今日</span><h3>順番のルール</h3><p>「あとで実行する」処理は、どんな順番で動くのか。</p></article><article class="card cyan-top"><span class="pill cyan">ゴール</span><h3>タイマーを片付けられる</h3><p>始めたタイマーを、止める場所と後片付けまで含めて書ける。</p></article></div><p class="takeaway">今日の問い：<strong>「0ミリ秒後に実行」は、本当にすぐ実行される？</strong></p></div><footer class="footer"><span>演習2では、タイマーを自分で実装します</span><span>2 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Single Thread</header><div class="content grid-2"><div class="stack"><h2>JavaScriptは<br>一度に1つしかできない</h2><p>厨房に<strong>シェフが1人だけ</strong>いるイメージ。今の料理を作り終えるまで、次の注文には手をつけない。</p><article class="card amber-top"><h3>重い処理は、全部を止める</h3><p>計算に2秒かかる処理を実行している間は、タイマーも、ボタンのクリックも、画面の更新も、<strong>全部待たされる</strong>。</p></article></div><div class="stack"><pre class="code"><span class="kw">function</span> <span class="fn">onClick</span>() {
+  <span class="comment">// 2秒間、計算だけを続ける</span>
+  <span class="kw">const</span> end = performance.<span class="fn">now</span>() + <span class="str">2000</span>
+  <span class="kw">while</span> (performance.<span class="fn">now</span>() &lt; end) {}
+}
+<span class="comment">// この2秒間、画面は固まって
+// ほかのボタンも反応しない</span></pre><p class="takeaway">だから通信やタイマーは、<strong>「待たずに予約して、先に進む」</strong>しくみになっている。</p></div></div><footer class="footer"><span>#12の「待たずに先へ進む」の理由</span><span>3 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Event Loop</header><div class="content stack"><h2>順番のルール（イベントループ）</h2><div class="loop"><article class="card green-top"><span class="pill">①</span><h3>今の処理</h3><p>実行中の関数を<strong>最後まで</strong>やりきる。途中で割り込まれない。</p></article><div class="arrow">→</div><article class="card cyan-top"><span class="pill cyan">②</span><h3>マイクロタスク</h3><p>Promiseの続き（<code>.then</code>・<code>await</code>の後）を、<strong>全部</strong>実行する。</p></article><div class="arrow">→</div><article class="card amber-top"><span class="pill amber">③</span><h3>タスク</h3><p>時間になった<code>setTimeout</code>・クリックなどを、<strong>1つだけ</strong>実行する。</p></article></div><p class="loop-back">③を1つ実行したら、それが新しい「①今の処理」になり、また②→③と繰り返す。画面の更新は、この合間に行われる。</p><p class="takeaway">「あとで」の予約にも順番がある：<strong>今の処理 → Promiseの続き → タイマー</strong>。</p></div><footer class="footer"><span>この繰り返しを「イベントループ」と呼ぶ</span><span>4 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">setTimeout 0</header><div class="content grid-2"><div class="stack"><h2><code>setTimeout(fn, 0)</code>は<br>「すぐ」ではない</h2><pre class="code">console.<span class="fn">log</span>(<span class="str">'1'</span>)
+<span class="fn">setTimeout</span>(() =&gt; console.<span class="fn">log</span>(<span class="str">'3'</span>), <span class="str">0</span>)
+console.<span class="fn">log</span>(<span class="str">'2'</span>)
+
+<span class="comment">// 出力：1 → 2 → 3</span></pre></div><div class="stack"><div class="steps"><div class="step"><p><strong>1</strong>を出す</p></div><div class="step"><p><code>setTimeout</code>は③タスクの列に<strong>予約するだけ</strong></p></div><div class="step"><p>①今の処理の続きとして、<strong>2</strong>を出す</p></div><div class="step"><p>今の処理が終わってから、予約していた<strong>3</strong>を出す</p></div></div><p class="takeaway">タイマーの時間は「ちょうどその時間」ではなく、<strong>「最短でその時間が経ってから」</strong>。</p></div></div><footer class="footer"><span>今の処理が重いと、タイマーはその分遅れる</span><span>5 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Timers Keep Running</header><div class="content stack"><h2>タイマーは、止めるまで動き続ける</h2><div class="table cols-4"><div class="head">予約する</div><div class="head">動き方</div><div class="head">取り消す</div><div class="head">使いどころ</div><div class="name">setTimeout(fn, ms)</div><div>1回だけ実行</div><div><code>clearTimeout(id)</code></div><div>トーストを3秒後に消す</div><div class="name">setInterval(fn, ms)</div><div><strong>止めるまで</strong>繰り返す</div><div><code>clearInterval(id)</code></div><div>時計・カウントダウン</div></div><div class="grid-2"><pre class="code"><span class="kw">let</span> timerId: ReturnType&lt;<span class="kw">typeof</span> setInterval&gt; | <span class="kw">null</span> = <span class="kw">null</span>
+
+timerId = <span class="fn">setInterval</span>(() =&gt; { <span class="comment">/* ... */</span> }, <span class="str">1000</span>)
+<span class="fn">clearInterval</span>(timerId)</pre><article class="card green-top"><h3>IDは「取り消すための番号」</h3><p><code>setTimeout</code>・<code>setInterval</code>は、予約の<strong>ID</strong>を返す。取り消すにはこのIDが必要なので、変数に保存しておく。</p></article></div></div><footer class="footer"><span>目覚まし時計は、止めるまで鳴り続ける</span><span>6 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Clean Up</header><div class="content grid-2"><div class="stack"><h2>ページが消えても<br>タイマーは残る</h2><div class="timeline"><div class="tl-row"><span>画面</span><div class="tl-track"><div class="tl-bar page" style="left:0;width:32%">ページを開く</div><div class="tl-bar zone" style="left:33%;width:24%">別のページ</div><div class="tl-bar page" style="left:58%;width:42%">もう一度開く</div></div></div><div class="tl-row"><span>タイマー1個目</span><div class="tl-track"><div class="tl-bar green" style="left:0;width:100%">止まらずに動き続ける</div></div></div><div class="tl-row"><span>タイマー2個目</span><div class="tl-track"><div class="tl-bar cyan" style="left:58%;width:42%">追加で始まる</div></div></div></div><p class="muted">開くたびにタイマーが増え、処理が2倍・3倍に。離れている間も動いている。</p></div><div class="stack"><pre class="code"><span class="kw">let</span> timerId: ReturnType&lt;<span class="kw">typeof</span> setInterval&gt; | <span class="kw">null</span> = <span class="kw">null</span>
+
+<span class="fn">onMounted</span>(() =&gt; {
+  timerId = <span class="fn">setInterval</span>(tick, <span class="str">1000</span>)
+})
+
+<span class="fn">onUnmounted</span>(() =&gt; {
+  <span class="kw">if</span> (timerId !== <span class="kw">null</span>) <span class="fn">clearInterval</span>(timerId)
+})</pre><p class="takeaway"><code>onMounted</code>で始めたら、<strong><code>onUnmounted</code>で止める</strong>。</p></div></div><footer class="footer"><span>addEventListenerも同じ。登録したら外す</span><span>7 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Cancel and Reschedule</header><div class="content stack"><h2>IDを使って、予約を取り消す</h2><div class="grid-2"><article class="card amber-top"><h3>二重に始めない</h3><p>スタートボタンを連打すると、<code>setInterval</code>が何個も動いて速くなる。</p><p><strong>「もう動いているなら何もしない」</strong>を、IDが入っているかどうかで判定する。</p></article><article class="card cyan-top"><h3>入力が止まってから実行する</h3><p>検索欄で1文字ごとにAPIを呼ぶと、無駄な通信が増える。</p><p>入力のたびに<strong>前の予約を取り消して、予約し直す</strong>と、最後の1回だけが実行される（<strong>debounce</strong>）。</p></article></div><div class="timeline"><div class="tl-row"><span>入力</span><div class="chips"><span class="chip key">n</span><span class="chip key">u</span><span class="chip key">x</span><span class="chip key">t</span></div></div><div class="tl-row"><span>取り消さない</span><div class="chips"><span class="chip call">API</span><span class="chip call">API</span><span class="chip call">API</span><span class="chip call">API</span></div></div><div class="tl-row"><span>取り消す</span><div class="chips"><span class="chip cancel">予約</span><span class="chip cancel">予約</span><span class="chip cancel">予約</span><span class="chip ok">API</span></div></div></div></div><footer class="footer"><span>IDは保存するだけでなく、取り消しに使って初めて意味がある</span><span>8 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Back to Nuxt</header><div class="content stack"><h2>Nuxtの機能と、つなげて考える</h2><div class="table cols-3"><div class="head">Nuxtで書くこと</div><div class="head">裏で起きていること</div><div class="head">気をつけること</div><div class="name">onMounted</div><div>ブラウザで画面が表示された後に実行される</div><div>タイマーはここで始める。<code>setup</code>の直下だとサーバーでも動く（#16）</div><div class="name">onUnmounted</div><div>ページ移動などでコンポーネントが消えるときに実行される</div><div>始めたタイマー・イベントは、ここで止める</div><div class="name">useState</div><div>ページをまたいで値が残る</div><div>値が残るぶん、止め忘れたタイマーの影響も残る</div><div class="name">watch ＋ $fetch</div><div>値が変わるたびに処理が予約される</div><div>入力に合わせて通信するなら、debounceを考える</div></div><p class="takeaway">「始める場所」と「止める場所」を、<strong>ペアで書く</strong>。</p></div><footer class="footer"><span>#2のライフサイクル、#5のuseStateに「なぜ」が加わる</span><span>9 / 13</span></footer></section>
+
+<section class="slide" id="quiz-slide"><header class="eyebrow">Quick Check — Enterで答えを表示</header><div class="content stack"><h2>答えられる？</h2><div class="quiz-list"><div class="quiz-row"><span class="q">1</span><p><code>setTimeout(fn, 0)</code>の<code>fn</code>は、いつ実行される？</p><p class="answer">今の処理とPromiseの続きが終わった後</p></div><div class="quiz-row"><span class="q">2</span><p><code>Promise.then</code>と<code>setTimeout(fn, 0)</code>、先に動くのは？</p><p class="answer"><code>Promise.then</code>（マイクロタスクが先）</p></div><div class="quiz-row"><span class="q">3</span><p>2秒かかる計算の途中で、別のボタンを押したら？</p><p class="answer">計算が終わるまで反応しない</p></div><div class="quiz-row"><span class="q">4</span><p><code>onMounted</code>で<code>setInterval</code>、<code>onUnmounted</code>はなし。ページを離れると？</p><p class="answer">タイマーは動き続ける</p></div><div class="quiz-row"><span class="q">5</span><p>スタートを連打するとタイマーが速くなる。なぜ？</p><p class="answer"><code>setInterval</code>が複数動いている</p></div></div></div><footer class="footer"><span>理由まで言えたら合格</span><span>10 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Takeaways</header><div class="content stack"><h2>今日の3つの原則</h2><div class="summary-list"><div class="summary-item"><p>JavaScriptは一度に1つ。<strong>今の処理 → Promiseの続き → タイマー</strong>の順番で動く。</p></div><div class="summary-item"><p>タイマーは止めるまで動き続ける。<strong>始めたら、止める場所と後片付けをセットで</strong>書く。</p></div><div class="summary-item"><p>タイマーのIDは<strong>「取り消すための番号」</strong>。予約し直すときは、前の予約を取り消す。</p></div></div><p class="takeaway">ここからは演習。予想問題・<strong>実装課題</strong>・壊れたページ2つを、AIを使わずに解きます。</p></div><footer class="footer"><span>Nuxtの裏側 #13</span><span>11 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Exercise — How to Start</header><div class="content grid-2"><div class="stack"><h2>演習の始め方</h2><div class="steps"><div class="step"><p><strong>下のURLを開き</strong>、準備が終わるのを待つ（1〜2分）</p></div><div class="step"><p><strong>プレビューを別タブで開き</strong>、そのタブでDevToolsを開く</p></div><div class="step"><p><strong><code>README.md</code>を開いて</strong>、演習1から順に進める</p></div><div class="step"><p>各演習の最後にある<strong>「報告」欄に、READMEへ直接書き込む</strong></p></div></div></div><div class="stack"><article class="card green-top"><h3>演習のURL</h3><code class="url">https://stackblitz.com/github/yuujiiha/nuxt-lecture/tree/main/exercises/session-13</code></article><article class="card cyan-top"><h3>今回の4問</h3><ul><li>演習1：ログの順番を予想する（約10分）</li><li>演習2：カウントダウンタイマーを<strong>作る</strong>（約15分）</li><li>演習3：学習タイマーがだんだん速くなる（約10分）</li><li>演習4：検索APIが呼ばれすぎる（約10分）</li></ul></article></div></div><footer class="footer"><span>演習2は、READMEの「やること」を1つずつ満たしていく</span><span>12 / 13</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Exercise — Rules</header><div class="content stack"><h2>演習のルールと提出</h2><div class="grid-3"><article class="card red-top"><span class="pill red">ルール</span><h3>AIは使わない</h3><p>検索して調べるのはOK。<code>server/api/</code>のファイルは直さない。</p></article><article class="card amber-top"><span class="pill amber">詰まったら</span><h3>ヒントを1つずつ</h3><p>目安の時間を過ぎたら、READMEのヒントを<strong>1つずつ</strong>開く。全部開いても分からなければ相談してOK。</p></article><article class="card green-top"><span class="pill">提出</span><h3>READMEをまるごと提出</h3><p>報告欄を埋めたら、<code>README.md</code>の内容をコピーして提出。ログインしていない場合、<strong>ページを閉じると消える</strong>ので先にコピーする。</p></article></div><p class="takeaway">演習2は、全部できなくてもOK。<strong>どこまでできて、どこで詰まったか</strong>を書くことが大事。</p><p class="muted">次回：Vueのリアクティビティ — 画面が更新されるとき、されないとき</p></div><footer class="footer"><span>Nuxtの裏側 #13</span><span>13 / 13</span></footer></section>
+
+</main><div class="progress" id="progress"></div><nav class="controls"><button id="prev">←</button><button id="next">→</button></nav></body></html>
