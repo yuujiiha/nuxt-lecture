@@ -1,5 +1,5 @@
-// カートの状態と、カートに追加する関数を返す composable
 export function useCart() {
+  // カートの状態と、カートに追加する関数を返す composable
   const state = reactive({
     count: 0, // 商品の点数
     total: 0 // 合計金額（円）
