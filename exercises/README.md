@@ -9,6 +9,7 @@
 | #12 | Promiseとasync/await | [`session-12`](./session-12) |
 | #13 | イベントループとタイマー | [`session-13`](./session-13) |
 | #14 | Vueのリアクティビティ | [`session-14`](./session-14) |
+| #15 | コンポーネントの基本 | [`session-15`](./session-15) |
 
 ## StackBlitz で開く（おすすめ）
 
