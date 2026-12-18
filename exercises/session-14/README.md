@@ -106,7 +106,7 @@ ref の値を変えても、画面は **その瞬間には** 描き直されま�
 
 - **症状**：「カートに入れる」を押すと、Console には「カートに追加しました 1 点 300 円」と出るのに、画面の「カート：0点 ／ 合計 0円」が変わらない。
 - **ゴール**：「カートに入れる」を押すたびに、画面の点数と合計金額が増える。
-- `app/composables/useCart.ts` と `app/pages/exercise-3.vue` のどちらを直してもかまいません。
+- 直すのは `app/composables/useCart.ts` です（`app/pages/exercise-3.vue` も、必要なら直してかまいません）。
 
 <details>
 <summary>ヒント1</summary>

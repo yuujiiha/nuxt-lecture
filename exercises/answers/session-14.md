@@ -90,6 +90,11 @@ Network は 200、Console にもデータが出ているのに、画面だけが
 - composable を ref で書き直す：`const count = ref(0)`、`const total = ref(0)` にして `return { count, total, add }`。**一番おすすめ**（#3・#5 の規約どおり、composable は ref を返す）。
 - state をそのまま返す：`return { state, add }` にして、ページは `cart.state.count` で読む。
 
+**ページ（`exercise-3.vue`）だけでは直せない**
+
+`state` 自体はページに渡っていないので、ページ側から `add` が増やした `state.count` を読む手段がない（`reactive(useCart())` で包み直しても、包めるのはコピーされた `0` だけ）。
+ページ側に `ref` を作り、`add` と一緒に自分でも数える書き方なら画面は合うが、同じ数字をカートとページの2か所で別々に数えることになる。この形で提出してきたら、「カートの点数は今どこに何個ある？」と聞いて、`useCart` 側を直す方向に誘導する。
+
 **伝えたいこと**
 
 - `...`（スプレッド）や分割代入は **値のコピー**。reactive から取り出すと、見張りが外れる。
