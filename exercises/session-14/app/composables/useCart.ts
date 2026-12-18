@@ -1,14 +1,13 @@
 export function useCart() {
-  // カートの状態と、カートに追加する関数を返す composable
   const state = reactive({
-    count: 0, // 商品の点数
-    total: 0 // 合計金額（円）
+    count: 0, // items
+    total: 0 // yen
   })
 
   function add(price: number) {
     state.count++
     state.total += price
-    console.log('カートに追加しました', state.count, '点', state.total, '円')
+    console.log('カートに追加', state.count, state.total)
   }
 
   return { ...state, add }
