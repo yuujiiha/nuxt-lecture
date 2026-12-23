@@ -1,0 +1,53 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nuxt勉強会 #15 — コンポーネントの基本</title><link rel="stylesheet" href="nuxt-training-theme.css"><script defer src="nuxt-training-navigation.js"></script>
+<style>
+  .code .kw { color: var(--cyan); }
+  .url { display: block; margin-top: 4px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(3, 12, 10, .78); font-size: clamp(12px, 1.1vw, 17px); overflow-wrap: anywhere; }
+  .flow-pc { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
+  .flow-pc .box { padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: center; }
+  .flow-pc .box h3 { margin: 0 0 6px; }
+  .flow-pc .box.parent { border-color: var(--green); }
+  .flow-pc .box.child { border-style: dashed; }
+  .flow-pc .arrows { display: grid; gap: 14px; text-align: center; font-weight: 800; }
+  .flow-pc .arrows .down { color: var(--green); }
+  .flow-pc .arrows .up { color: var(--cyan); }
+  .flow-pc .arrows small { display: block; color: var(--muted); font-weight: 400; font-size: clamp(12px, 1vw, 15px); }
+  @media (max-width: 900px) { .flow-pc { grid-template-columns: 1fr; } }
+</style></head><body><main class="deck">
+
+<section class="slide active"><header class="eyebrow">Nuxtの裏側 #15</header><div class="content stack"><h1>コンポーネントの基本<br><span class="accent">親と子は、propsとemitで話す</span></h1><p class="lead">親から子へ値を渡し、子から親へ知らせるしくみを知り、部品を自分で作れるようにする。</p></div><footer class="footer"><span>所要時間：講義 約10分 ＋ 演習 約25分（質疑込みで約1時間）</span><span>1 / 11</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Review & Goal</header><div class="content stack"><h2>「画面の更新」の次は、「部品のやり取り」</h2><div class="grid-3"><article class="card"><span class="pill">#14</span><h3>リアクティビティ</h3><p>画面が変わるのは、Vueが見張っている値が変わったときだけ。</p></article><article class="card green-top"><span class="pill">今日</span><h3>props と emit</h3><p>部品に分けたとき、値はどう渡し、変更はどう伝えるのか。</p></article><article class="card cyan-top"><span class="pill cyan">ゴール</span><h3>部品を自分で作れる</h3><p>props で受け取り、emit で知らせるコンポーネントを書ける。</p></article></div><p class="takeaway">今日の問い：<strong>子のコンポーネントから、親の値を直接変えてもいい？</strong></p></div><footer class="footer"><span>#2「pagesとcomponentsの責務」の裏側</span><span>2 / 11</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Parent and Child</header><div class="content stack"><h2>親が「データ」を持ち、子は「表示」する</h2><div class="flow-pc"><div class="box parent"><h3>親（ページ）</h3><p>カートの点数・合計<br>＝ データを持っている</p></div><div class="arrows"><div class="down">props →<small>値を渡す</small></div><div class="up">← emit<small>「押された」と知らせる</small></div></div><div class="box child"><h3>子（商品カード）</h3><p>商品名・価格を表示<br>「カートに入れる」ボタン</p></div></div><p class="takeaway">値は <strong>上から下へ（props）</strong>、知らせは <strong>下から上へ（emit）</strong>。</p></div><footer class="footer"><span>この一方通行を守ると、誰がデータを変えたかが追える</span><span>3 / 11</span></footer></section>
+
+<section class="slide"><header class="eyebrow">props</header><div class="content grid-2"><div class="stack"><h2>props：親から子へ値を渡す</h2><pre class="code"><span class="comment">&lt;!-- 親：:名前="値" で渡す --&gt;</span>
+<span class="tag">&lt;ProductCard</span> :product=<span class="str">"product"</span> <span class="tag">/&gt;</span></pre><pre class="code"><span class="comment">// 子：受け取るものを宣言する</span>
+<span class="fn">defineProps</span>&lt;{
+  product: Product
+}&gt;()</pre></div><div class="stack"><article class="card green-top"><h3>propsも見張られている</h3><p>親の値が変わると、渡している子の表示も自動で変わる（#14の続き）。</p></article><article class="card cyan-top"><h3>template では名前だけで読める</h3><p><code>{{ product.name }}</code> のように書く。script の中で使うときは <code>const props = defineProps(...)</code> として <code>props.product</code>。</p></article></div></div><footer class="footer"><span>: を付けると「式」、付けないと「ただの文字列」が渡る</span><span>4 / 11</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Read Only</header><div class="content grid-2"><div class="stack"><h2>props は「借り物」<br>子は書き換えない</h2><pre class="code"><span class="kw">const</span> props = <span class="fn">defineProps</span>&lt;{ count: number }&gt;()
+
+<span class="kw">function</span> <span class="fn">increment</span>() {
+  props.count++ <span class="comment">// ✗ 変わらない</span>
+}</pre><div class="card red-top"><p class="danger">[Vue warn] Set operation on key "count" failed: target is readonly.</p></div></div><div class="stack"><article class="card amber-top"><h3>なぜ禁止されている？</h3><p>同じ値を、親やほかの子も使っている。子が勝手に変えると表示が食い違い、<strong>「誰が変えたのか」</strong>を追えなくなる。</p></article><p class="takeaway">変えてほしいときは、<strong>持ち主（親）にお願いする</strong>。それが emit。</p></div></div><footer class="footer"><span>借りた本に書き込まない</span><span>5 / 11</span></footer></section>
+
+<section class="slide"><header class="eyebrow">emit</header><div class="content grid-2"><div class="stack"><h2>emit：子から親へ知らせる</h2><pre class="code"><span class="comment">// 子：送るイベントを宣言して、送る</span>
+<span class="kw">const</span> emit = <span class="fn">defineEmits</span>&lt;{
+  add: [product: Product]
+}&gt;()
+
+<span class="fn">emit</span>(<span class="str">'add'</span>, props.product)</pre><pre class="code"><span class="comment">&lt;!-- 親：@名前 で受け取る --&gt;</span>
+<span class="tag">&lt;ProductCard</span> @add=<span class="str">"addToCart"</span> <span class="tag">/&gt;</span></pre></div><div class="stack"><div class="steps"><div class="step"><p>子のボタンが押される</p></div><div class="step"><p>子が <code>emit('add', 商品)</code> で<strong>知らせる</strong></p></div><div class="step"><p>親の <code>addToCart(商品)</code> が呼ばれ、<strong>親がデータを変える</strong></p></div><div class="step"><p>親の値が変わったので、画面が描き直される</p></div></div><p class="takeaway">送る名前と受け取る名前が違うと、<strong>エラーも出ずに素通り</strong>する。</p></div></div><footer class="footer"><span>子はボタンのクリックと同じように「イベント」を発生させる</span><span>6 / 11</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Back to Nuxt</header><div class="content stack"><h2>Nuxtの機能と、つなげて考える</h2><div class="table cols-3"><div class="head">Nuxtで書くこと</div><div class="head">裏で起きていること</div><div class="head">気をつけること</div><div class="name">components/</div><div>置いたファイルが自動で読み込まれる。<code>ProductCard.vue</code> は <code>&lt;ProductCard&gt;</code> で使える</div><div>ファイル名がそのまま部品名になる</div><div class="name">pages/</div><div>ページも中身はコンポーネント。URLに対応する「一番上の親」</div><div>データを持ち、子に props で渡す役</div><div class="name">v-model</div><div>「props で値を渡す」＋「emit で変更を知らせる」の省略形</div><div>中では今日と同じやり取りが起きている</div><div class="name">@click</div><div>ボタンが「クリックされた」というイベントを送っている</div><div>emit は、自分で作れる <code>@click</code> のようなもの</div></div><p class="takeaway">#2の規約「データは props で下へ、操作は emit で上へ」を、今日は<strong>自分の手で書いて確かめる</strong>。</p></div><footer class="footer"><span>#2の規約に「なぜ」が加わる</span><span>7 / 11</span></footer></section>
+
+<section class="slide" id="quiz-slide"><header class="eyebrow">Quick Check — Enterで答えを表示</header><div class="content stack"><h2>答えられる？</h2><div class="quiz-list"><div class="quiz-row"><span class="q">1</span><p>親から子へ値を渡すのは？ 子から親へ知らせるのは？</p><p class="answer">渡すのは props、知らせるのは emit</p></div><div class="quiz-row"><span class="q">2</span><p>子で <code>props.count++</code> と書くと？</p><p class="answer">変わらない。<code>[Vue warn]</code> が出る（props は読み取り専用）</p></div><div class="quiz-row"><span class="q">3</span><p>子が <code>emit('toggle')</code>、親が <code>@toggled</code>。どうなる？</p><p class="answer">何も起きない。エラーも出ない</p></div><div class="quiz-row"><span class="q">4</span><p>商品カードの「カートに入れる」。カートの点数を増やすのは親と子のどっち？</p><p class="answer">親（データを持っている側）。子は知らせるだけ</p></div></div></div><footer class="footer"><span>理由まで言えたら合格</span><span>8 / 11</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Takeaways</header><div class="content stack"><h2>今日の3つの原則</h2><div class="summary-list"><div class="summary-item"><p>データは<strong>親 → 子に props で渡す</strong>。子は受け取った props を書き換えない。</p></div><div class="summary-item"><p>変えてほしいときは<strong>emit で知らせる</strong>。変えるのは、データを持っている親。</p></div><div class="summary-item"><p>送る名前と受け取る名前を合わせる。動かないときは、<strong>送る側と受け取る側の両方</strong>を <code>console.log</code> で確かめる。</p></div></div><p class="takeaway">ここからは演習。予想問題・壊れたページ・<strong>実装課題</strong>の3問を、AIを使わずに解きます。</p></div><footer class="footer"><span>Nuxtの裏側 #15</span><span>9 / 11</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Exercise — How to Start</header><div class="content grid-2"><div class="stack"><h2>演習の始め方</h2><div class="steps"><div class="step"><p><strong>下のURLを開き</strong>、準備が終わるのを待つ（1〜2分）</p></div><div class="step"><p><strong>プレビューを別タブで開き</strong>、そのタブでDevToolsを開く</p></div><div class="step"><p><strong><code>README.md</code>を開いて</strong>、演習1から順に進める</p></div><div class="step"><p>各演習の<strong>「報告」欄に直接書き込み</strong>、最後にREADMEをまるごとコピーして提出</p></div></div></div><div class="stack"><article class="card green-top"><h3>演習のURL</h3><code class="url">https://stackblitz.com/github/yuujiiha/nuxt-lecture/tree/main/exercises/session-15</code></article><article class="card cyan-top"><h3>今回の3問（約25分）</h3><ul><li>演習1：子から親の値を変えると？（約5分）</li><li>演習2：完了ボタンを押しても何も起きない（約8分）</li><li>演習3：商品カードを<strong>作る</strong>（約12分）</li></ul></article></div></div><footer class="footer"><span>ログインしていない場合、閉じる前にREADMEをコピー</span><span>10 / 11</span></footer></section>
+
+<section class="slide"><header class="eyebrow">Exercise — Rules</header><div class="content stack"><h2>演習のルール</h2><div class="grid-3"><article class="card red-top"><span class="pill red">ルール</span><h3>AIは使わない</h3><p>検索して調べるのはOK。</p></article><article class="card amber-top"><span class="pill amber">詰まったら</span><h3>ヒントを1つずつ</h3><p>目安の時間を過ぎたら、READMEのヒントを<strong>1つずつ</strong>開く。それでも分からなければ相談してOK。</p></article><article class="card green-top"><span class="pill">時間切れ</span><h3>途中でも報告する</h3><p>演習3は全部できなくてもOK。<strong>どこまでできて、どこで詰まったか</strong>を書いて提出する。</p></article></div><p class="muted">次回：サーバーとブラウザ — 同じコードが、どこで・いつ動いているのか（SSR）</p></div><footer class="footer"><span>Nuxtの裏側 #15</span><span>11 / 11</span></footer></section>
+
+</main><div class="progress" id="progress"></div><nav class="controls"><button id="prev">←</button><button id="next">→</button></nav></body></html>
