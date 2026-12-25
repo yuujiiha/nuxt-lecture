@@ -104,6 +104,8 @@ const emit = defineEmits<{
 - **props で受け取り、emit で知らせる**。コンポーネントを作るときの基本の形。
 - 子は「何が押されたか」を知らせるだけ。カートの計算は、データを持つ親がやる。子は表示とボタンに集中できるので、別のページでも使い回せる。
 
+**聞かれたら**：「`exercise-3.vue` に `import ProductCard` がないのに、なぜ使える？」→ Nuxt は `app/components/` に置いたファイルを自動で読み込む。ファイル名がそのまま部品名になる（`ProductCard.vue` → `<ProductCard>`）。props・emit とは別の、Nuxt の便利機能。
+
 ---
 
 ## 3問を通したまとめ
